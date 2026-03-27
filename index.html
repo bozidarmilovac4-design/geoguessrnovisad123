@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>021 GeoGuessr - Novi Sad</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; text-align: center; background: #f4f4f4; margin: 0; padding: 10px; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        #image-wrapper { width: 100%; height: 380px; background: #eee; border-radius: 10px; margin-bottom: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; border: 1px solid #ccc; }
+        #quest-image { width: 100%; height: 100%; object-fit: cover; }
+        #map { height: 400px; width: 100%; border-radius: 10px; border: 1px solid #ccc; cursor: crosshair; }
+        button { background: #e30613; color: white; border: none; padding: 15px 30px; font-size: 18px; border-radius: 30px; cursor: pointer; margin-top: 20px; font-weight: bold; transition: 0.2s; }
+        button:hover { background: #b3050f; transform: scale(1.03); }
+        #result-box { margin-top: 15px; min-height: 80px; }
+        .score-display { font-size: 18px; color: #444; margin: 5px 0; font-weight: bold; }
+        .feedback-text { font-size: 24px; font-weight: bold; color: #e30613; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2 id="round-title">Runda 1/10</h2>
+    <div id="image-wrapper"><img id="quest-image" src="" alt="Učitavanje..."></div>
+    <div id="map"></div>
+    <div id="result-box">
+        <div id="result" class="feedback-text"></div>
+        <div id="distance-info" style="font-size: 16px; margin-bottom: 10px;"></div>
+        <div id="score" class="score-display">Ukupni poeni: 0</div>
+    </div>
+    <button id="nextBtn" style="display:none;">Sledeća lokacija</button>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var lokacije = [
+    { coords: [45.238689, 19.784974], img: "https://i.postimg.cc/CxGHQJ4z/prva.jpg" },
+    { coords: [45.255866, 19.808748], img: "https://i.postimg.cc/0yR0nh7M/druga.jpg" },
+    { coords: [45.241614, 19.850038], img: "https://i.postimg.cc/8zRB0wbf/treca.jpg" },
+    { coords: [45.253050, 19.868783], img: "https://i.postimg.cc/kg3vsLW7/cetvrta.jpg" },
+    { coords: [45.258719, 19.846239], img: "https://i.postimg.cc/52BqRpmy/peta.jpg" },
+    { coords: [45.247157, 19.789305], img: "https://i.postimg.cc/htLb5M0X/sesta.jpg" },
+    { coords: [45.253496, 19.783090], img: "https://i.postimg.cc/P5WzRKMN/sedma.jpg" },
+    { coords: [45.257056, 19.822851], img: "https://i.postimg.cc/x1D35BLN/osma.jpg" },
+    { coords: [45.238077, 19.817620], img: "https://i.postimg.cc/W1Lw8x0d/deveta.jpg" },
+    { coords: [45.247964, 19.810504], img: "https://i.postimg.cc/9Q5Ybsy4/deseta.jpg" }
+];
+var trenutna = 0, ukupniScore = 0, kliknuto = false;
+var map = L.map('map', { attributionControl: false }).setView([45.2671, 19.8335], 12);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+var markerLayer = L.layerGroup().addTo(map);
+
+function distance(lat1, lon1, lat2, lon2) {
+    var R = 6371;
+    var dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
+    var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)*Math.sin(dLon/2);
+    return R * (2*Math.atan2(Math.sqrt(a), Math.sqrt(1-a))) * 1000;
+}
+
+function ucitajLokaciju() {
+    markerLayer.clearLayers();
+    document.getElementById("result").innerHTML = "";
+    document.getElementById("distance-info").innerHTML = "";
+    document.getElementById("nextBtn").style.display = "none";
+    document.getElementById("round-title").innerHTML = "Runda " + (trenutna+1) + "/10";
+    document.getElementById("quest-image").src = lokacije[trenutna].img;
+    map.setView([45.2671, 19.8335], 12);
+    kliknuto = false;
+}
+
+map.on('click', function(e) {
+    if (kliknuto) return;
+    kliknuto = true;
+    var dist = distance(e.latlng.lat, e.latlng.lng, lokacije[trenutna].coords[0], lokacije[trenutna].coords[1]);
+    var rundaScore = Math.round(5000 * Math.pow(Math.E, -dist/600)); // Nova formula
+    ukupniScore += rundaScore;
+
+    L.marker(e.latlng).addTo(markerLayer).bindPopup("Tvoj izbor").openPopup();
+    L.marker(lokacije[trenutna].coords).addTo(markerLayer).bindPopup("Tačno!");
+    L.polyline([e.latlng, lokacije[trenutna].coords], {color: '#e30613', weight: 2, dashArray: '5,10'}).addTo(markerLayer);
+    map.fitBounds(new L.featureGroup([L.marker(e.latlng), L.marker(lokacije[trenutna].coords)]).getBounds().pad(0.3));
+
+    var poruka = dist < 50 ? "SVAKA ČAST! ✨" : dist < 150 ? "ODLIČNO! 👌" : dist < 450 ? "DOBRO JE! 👍" : "UH, PROMAŠAJ... 😅";
+    document.getElementById("result").innerHTML = poruka;
+    document.getElementById("distance-info").innerHTML = "Promašaj: " + Math.round(dist) + " m (+" + rundaScore + " poena)";
+    document.getElementById("score").innerHTML = "Ukupni poeni: " + ukupniScore;
+    document.getElementById("nextBtn").style.display = "inline-block";
+    if (trenutna === 9) document.getElementById("nextBtn").innerHTML = "Završi igru";
+});
+
+document.getElementById("nextBtn").onclick = function() {
+    trenutna++;
+    if (trenutna >= 10) {
+        document.querySelector(".container").innerHTML = "<h2>KRAJ IGRE!</h2><h1 style='color:#e30613'>Rezultat: " + ukupniScore + "</h1><p>Hvala što igraš uz 021!</p><button onclick='location.reload()'>Igraj ponovo</button>";
+        return;
+    }
+    ucitajLokaciju();
+};
+ucitajLokaciju();
+</script>
+</body>
+</html>
